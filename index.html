@@ -1,0 +1,477 @@
+import pygame
+import sys
+import random
+import time
+
+# Khởi tạo Pygame
+pygame.init()
+
+# Kích thước màn hình
+WIDTH, HEIGHT = 1000, 700
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("🐍 Rắn Săn Mồi - Lịch Sử Đông Nam Á")
+
+# Màu sắc theo chủ đề lịch sử
+COLORS = {
+    "background": (240, 235, 220),        # Màu giấy cổ
+    "border": (139, 69, 19),              # Màu nâu gỗ
+    "snake_head": (34, 139, 34),          # Xanh lá cây đậm
+    "snake_body": (50, 205, 50),          # Xanh lá cây nhạt
+    "food": (178, 34, 34),                # Đỏ gạch
+    "text": (25, 25, 112),                # Xanh đậm (màu mực)
+    "correct": (0, 100, 0),               # Xanh lá đậm (đúng)
+    "wrong": (139, 0, 0),                 # Đỏ đậm (sai)
+    "button": (184, 134, 11),             # Vàng đồng
+    "button_hover": (218, 165, 32),       # Vàng đồng nhạt
+    "panel": (255, 248, 220),             # Màu giấy ngà
+}
+
+# Cấu hình game
+CELL_SIZE = 30
+GAME_WIDTH = 600
+GAME_HEIGHT = 600
+GAME_AREA = pygame.Rect(20, 20, GAME_WIDTH, GAME_HEIGHT)
+QUESTION_AREA = pygame.Rect(640, 20, 340, 660)
+
+# Font chữ
+font_large = pygame.font.SysFont("arial", 36, bold=True)
+font_medium = pygame.font.SysFont("arial", 24)
+font_small = pygame.font.SysFont("arial", 20)
+font_title = pygame.font.Font(None, 48)
+
+# Câu hỏi trắc nghiệm
+QUESTIONS = [
+    {
+        "question": "1. Nhà nước Đại Việt độc lập, thống nhất được hình thành vào thời gian nào?",
+        "options": ["A. Đầu thế kỉ IX", "B. Thế kỉ X", "C. Thế kỉ XIII", "D. Đầu thế kỉ XV"],
+        "correct": 1,
+        "explanation": "Theo tài liệu: 'Thế kỉ X, lịch sử khu vực mở đầu với nhà nước Đại Việt độc lập thống nhất'"
+    },
+    {
+        "question": "2. Sự kiện nào là mốc quan trọng của thế kỷ XIII đối với Đại Việt?",
+        "options": ["A. Thành lập nhà nước Đại Việt", "B. Đánh bại quân Mông - Nguyên", 
+                   "C. Tiếp xúc với thương nhân Bồ Đào Nha", "D. Trở thành trung tâm thương mại biển"],
+        "correct": 1,
+        "explanation": "Tài liệu nêu rõ: 'Thế kỉ XIII... Đại Việt đánh bại quân Mông‑Nguyên'"
+    },
+    {
+        "question": "3. Vương quốc Malacca phát triển thịnh vượng nhờ lĩnh vực chính nào?",
+        "options": ["A. Nông nghiệp lúa nước", "B. Khai thác khoáng sản", 
+                   "C. Thương mại biển", "D. Sản xuất thủ công nghiệp"],
+        "correct": 2,
+        "explanation": "Tài liệu chỉ ra Malacca 'trở thành trung tâm thương mại phát triển thịnh vượng'"
+    },
+    {
+        "question": "4. Các vương quốc Chân Lạp, Pa-gan, Sri Vi-giay-a bước vào thời kỳ thống nhất và phát triển trong giai đoạn nào?",
+        "options": ["A. Trước thế kỷ X", "B. Thế kỷ X", "C. Thế kỷ XIII", "D. Đầu thế kỷ XV"],
+        "correct": 0,
+        "explanation": "'Trước đó' là trước thế kỷ X - mốc mở đầu bằng nhà nước Đại Việt"
+    },
+    {
+        "question": "5. Quốc gia nào sau đây KHÔNG phải là 'các quốc gia nói tiếng Thái' xuất hiện ở lưu vực sông Mê Nam vào thế kỷ XIII?",
+        "options": ["A. Sukhothai", "B. Ayutthaya", "C. Majapahit", "D. Cả A và B"],
+        "correct": 2,
+        "explanation": "Majapahit là vương quốc ở khu vực In-đô-nê-xí-a, không phải quốc gia nói tiếng Thái"
+    },
+    {
+        "question": "6. Vương quốc Majapahit có đặc điểm nổi bật gì?",
+        "options": ["A. Là trung tâm Phật giáo lớn", "B. Thống nhất phần lớn khu vực In-đô-nê-xí-a",
+                   "C. Bị Bồ Đào Nha xâm lược năm 1511", "D. Được thành lập trên cơ sở phân liệt từ Chân Lạp"],
+        "correct": 1,
+        "explanation": "Tài liệu viết: 'vương quốc Majapahit... thống nhất phần lớn đảo thuộc In‑đô‑nê‑xí‑a ngày nay.'"
+    },
+    {
+        "question": "7. Sự kiện nào đánh dấu sự suy yếu của Vương quốc Malacca?",
+        "options": ["A. Sự xuất hiện của các quốc gia nói tiếng Thái", "B. Cuộc xâm lược của quân Mông - Nguyên",
+                   "C. Sự xâm lược của Bồ Đào Nha năm 1511", "D. Sự thống nhất của vương quốc Majapahit"],
+        "correct": 2,
+        "explanation": "Tài liệu ghi rõ Malacca 'bị Bồ Đào Nha xâm lược năm 1511'"
+    },
+    {
+        "question": "8. Dựa vào tài liệu, có thể rút ra nhận xét chung nào về sự phát triển của khu vực Đông Nam Á từ nửa sau thế kỉ X đến nửa đầu thế kỉ XVI?",
+        "options": ["A. Chỉ có các quốc gia nông nghiệp phát triển", "B. Chỉ có các quốc gia thương mại biển phát triển",
+                   "C. Khu vực phát triển thịnh vượng với sự đa dạng về mô hình", "D. Khu vực rơi vào tình trạng chia cắt và xung đột liên miên"],
+        "correct": 2,
+        "explanation": "Câu kết tài liệu khái quát về sự phát triển đa dạng cả nông nghiệp và thương mại biển"
+    },
+    {
+        "question": "9. Mối quan hệ nào sau đây được thể hiện GIÁN TIẾP trong tài liệu về quá trình hình thành Vương quốc Malacca?",
+        "options": ["A. Tiếp thu văn hóa Ấn Độ", "B. Ảnh hưởng từ sự phân liệt của Majapahit",
+                   "C. Xung đột với các quốc gia nói tiếng Thái", "D. Chịu sự cai trị của Đại Việt"],
+        "correct": 1,
+        "explanation": "Malacca 'được thành lập trên cơ sở phân liệt từ Majapahit'"
+    },
+    {
+        "question": "10. Trật tự hình thành của các vương quốc: (1) Majapahit (2) Malacca (3) Sukhothai & Ayutthaya?",
+        "options": ["A. (1) - (2) - (3)", "B. (3) - (1) - (2)", "C. (2) - (3) - (1)", "D. (1) - (3) - (2)"],
+        "correct": 1,
+        "explanation": "Sukhothai & Ayutthaya (XIII) → Majapahit (XIII) → Malacca (đầu XV)"
+    }
+]
+
+class Button:
+    def __init__(self, x, y, width, height, text):
+        self.rect = pygame.Rect(x, y, width, height)
+        self.text = text
+        self.is_hovered = False
+        
+    def draw(self, surface):
+        color = COLORS["button_hover"] if self.is_hovered else COLORS["button"]
+        pygame.draw.rect(surface, color, self.rect, border_radius=10)
+        pygame.draw.rect(surface, COLORS["border"], self.rect, 3, border_radius=10)
+        
+        text_surf = font_small.render(self.text, True, COLORS["text"])
+        text_rect = text_surf.get_rect(center=self.rect.center)
+        surface.blit(text_surf, text_rect)
+        
+    def check_hover(self, pos):
+        self.is_hovered = self.rect.collidepoint(pos)
+        return self.is_hovered
+        
+    def is_clicked(self, pos, event):
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            return self.rect.collidepoint(pos)
+        return False
+
+class SnakeGame:
+    def __init__(self):
+        self.reset_game()
+        self.current_question = 0
+        self.showing_question = False
+        self.question_result = None
+        self.result_timer = 0
+        self.score = 0
+        self.history_score = 0
+        self.game_active = True
+        self.question_buttons = [Button(660, 400 + i*60, 300, 50, "") for i in range(4)]
+        self.next_button = Button(760, 580, 120, 40, "Tiếp tục")
+        
+    def reset_game(self):
+        self.snake = [(GAME_WIDTH//2, GAME_HEIGHT//2)]
+        self.direction = (CELL_SIZE, 0)
+        self.next_direction = (CELL_SIZE, 0)
+        self.food = self.generate_food()
+        self.speed = 10
+        self.growth_pending = 0
+        
+    def generate_food(self):
+        while True:
+            x = random.randrange(0, GAME_WIDTH - CELL_SIZE, CELL_SIZE)
+            y = random.randrange(0, GAME_HEIGHT - CELL_SIZE, CELL_SIZE)
+            if (x, y) not in self.snake:
+                return (x, y)
+    
+    def handle_events(self):
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                sys.exit()
+                
+            if event.type == pygame.KEYDOWN:
+                if not self.showing_question:
+                    if event.key == pygame.K_UP and self.direction != (0, CELL_SIZE):
+                        self.next_direction = (0, -CELL_SIZE)
+                    elif event.key == pygame.K_DOWN and self.direction != (0, -CELL_SIZE):
+                        self.next_direction = (0, CELL_SIZE)
+                    elif event.key == pygame.K_LEFT and self.direction != (CELL_SIZE, 0):
+                        self.next_direction = (-CELL_SIZE, 0)
+                    elif event.key == pygame.K_RIGHT and self.direction != (-CELL_SIZE, 0):
+                        self.next_direction = (CELL_SIZE, 0)
+                else:
+                    # Cho phép chọn đáp án bằng số
+                    if event.key in [pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4]:
+                        selected = event.key - pygame.K_1
+                        if 0 <= selected < 4:
+                            self.check_answer(selected)
+            
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                mouse_pos = pygame.mouse.get_pos()
+                if self.showing_question:
+                    for i, button in enumerate(self.question_buttons):
+                        if button.is_clicked(mouse_pos, event):
+                            self.check_answer(i)
+                    if self.next_button.is_clicked(mouse_pos, event) and self.question_result is not None:
+                        self.showing_question = False
+                        self.question_result = None
+    
+    def check_answer(self, selected_index):
+        if self.showing_question and self.question_result is None:
+            correct = QUESTIONS[self.current_question]["correct"]
+            if selected_index == correct:
+                self.question_result = True
+                self.history_score += 20  # Thưởng cho câu đúng
+                self.score += 50  # Điểm game cao hơn
+                self.speed = min(15, self.speed + 1)  # Tăng tốc độ
+                self.growth_pending += 2  # Rắn dài thêm 2 đoạn
+            else:
+                self.question_result = False
+                self.speed = max(5, self.speed - 2)  # Giảm tốc độ khi sai
+    
+    def update(self):
+        if not self.game_active or self.showing_question:
+            return
+            
+        self.direction = self.next_direction
+        
+        # Di chuyển rắn
+        head_x, head_y = self.snake[0]
+        dx, dy = self.direction
+        new_head = ((head_x + dx) % GAME_WIDTH, (head_y + dy) % GAME_HEIGHT)
+        
+        # Kiểm tra tự cắn
+        if new_head in self.snake:
+            self.game_active = False
+            return
+            
+        self.snake.insert(0, new_head)
+        
+        # Kiểm tra ăn thức ăn
+        if new_head == self.food:
+            self.score += 10
+            self.food = self.generate_food()
+            self.showing_question = True
+            self.current_question = (self.current_question + 1) % len(QUESTIONS)
+        else:
+            if self.growth_pending > 0:
+                self.growth_pending -= 1
+            else:
+                self.snake.pop()
+    
+    def draw(self, surface):
+        # Vẽ nền
+        surface.fill(COLORS["background"])
+        
+        # Vẽ khung game
+        pygame.draw.rect(surface, COLORS["border"], GAME_AREA, 5)
+        pygame.draw.rect(surface, (255, 255, 255), GAME_AREA.inflate(-4, -4))
+        
+        # Vẽ rắn
+        for i, (x, y) in enumerate(self.snake):
+            color = COLORS["snake_head"] if i == 0 else COLORS["snake_body"]
+            pygame.draw.rect(surface, color, (x + 20, y + 20, CELL_SIZE, CELL_SIZE))
+            if i == 0:  # Vẽ mắt cho đầu rắn
+                eye_size = CELL_SIZE // 5
+                pygame.draw.circle(surface, (0, 0, 0), 
+                                 (x + 20 + CELL_SIZE//3, y + 20 + CELL_SIZE//3), eye_size)
+                pygame.draw.circle(surface, (0, 0, 0), 
+                                 (x + 20 + 2*CELL_SIZE//3, y + 20 + CELL_SIZE//3), eye_size)
+        
+        # Vẽ thức ăn (cuộn giấy/chiếu chỉ)
+        food_x, food_y = self.food
+        pygame.draw.rect(surface, COLORS["food"], 
+                        (food_x + 20, food_y + 20, CELL_SIZE, CELL_SIZE))
+        pygame.draw.rect(surface, COLORS["border"], 
+                        (food_x + 20, food_y + 20, CELL_SIZE, CELL_SIZE), 2)
+        
+        # Vẽ khung câu hỏi
+        pygame.draw.rect(surface, COLORS["border"], QUESTION_AREA, 5)
+        pygame.draw.rect(surface, COLORS["panel"], QUESTION_AREA.inflate(-4, -4))
+        
+        # Vẽ thông tin
+        self.draw_info_panel(surface)
+        
+        # Vẽ câu hỏi nếu đang hiển thị
+        if self.showing_question:
+            self.draw_question(surface)
+        
+        # Vẽ màn hình kết thúc
+        if not self.game_active:
+            self.draw_game_over(surface)
+    
+    def draw_info_panel(self, surface):
+        # Tiêu đề
+        title = font_title.render("LỊCH SỬ ĐÔNG NAM Á", True, COLORS["text"])
+        surface.blit(title, (660, 30))
+        
+        # Điểm số
+        score_text = font_medium.render(f"Điểm Lịch Sử: {self.history_score}", True, COLORS["text"])
+        surface.blit(score_text, (660, 90))
+        
+        game_score = font_medium.render(f"Điểm Game: {self.score}", True, COLORS["text"])
+        surface.blit(game_score, (660, 130))
+        
+        # Tốc độ
+        speed_text = font_medium.render(f"Tốc độ: {self.speed}", True, COLORS["text"])
+        surface.blit(speed_text, (660, 170))
+        
+        # Hướng dẫn
+        controls = [
+            "ĐIỀU KHIỂN:",
+            "↑ ↓ ← → : Di chuyển",
+            "SPACE : Tạm dừng",
+            "1-4 : Chọn đáp án",
+            "",
+            "LUẬT CHƠI:",
+            "• Ăn thức ăn để được hỏi",
+            "• Trả lời đúng: +50 điểm",
+            "• Trả lời sai: -2 tốc độ",
+            "• Tránh tự cắn mình"
+        ]
+        
+        for i, text in enumerate(controls):
+            control_text = font_small.render(text, True, COLORS["text"])
+            surface.blit(control_text, (660, 220 + i*30))
+    
+    def draw_question(self, surface):
+        # Làm mờ nền game
+        overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 128))
+        surface.blit(overlay, (0, 0))
+        
+        # Vẽ khung câu hỏi
+        question_rect = pygame.Rect(WIDTH//2 - 300, HEIGHT//2 - 250, 600, 500)
+        pygame.draw.rect(surface, COLORS["panel"], question_rect, border_radius=15)
+        pygame.draw.rect(surface, COLORS["border"], question_rect, 5, border_radius=15)
+        
+        # Hiển thị kết quả
+        if self.question_result is not None:
+            result_color = COLORS["correct"] if self.question_result else COLORS["wrong"]
+            result_text = "CHÍNH XÁC! +20 điểm" if self.question_result else "SAI RỒI!"
+            result_surf = font_large.render(result_text, True, result_color)
+            surface.blit(result_surf, (WIDTH//2 - result_surf.get_width()//2, HEIGHT//2 - 200))
+            
+            # Hiển thị giải thích
+            exp_text = font_small.render(QUESTIONS[self.current_question]["explanation"], True, COLORS["text"])
+            surface.blit(exp_text, (WIDTH//2 - 280, HEIGHT//2 - 150))
+            
+            # Nút tiếp tục
+            mouse_pos = pygame.mouse.get_pos()
+            self.next_button.check_hover(mouse_pos)
+            self.next_button.draw(surface)
+        else:
+            # Hiển thị câu hỏi
+            question = QUESTIONS[self.current_question]
+            
+            # Số câu hỏi
+            q_num = font_medium.render(f"Câu hỏi {self.current_question + 1}/10", True, COLORS["text"])
+            surface.blit(q_num, (WIDTH//2 - q_num.get_width()//2, HEIGHT//2 - 200))
+            
+            # Nội dung câu hỏi
+            question_lines = self.wrap_text(question["question"], 50)
+            for i, line in enumerate(question_lines):
+                q_text = font_medium.render(line, True, COLORS["text"])
+                surface.blit(q_text, (WIDTH//2 - 280, HEIGHT//2 - 150 + i*30))
+            
+            # Hiển thị đáp án
+            mouse_pos = pygame.mouse.get_pos()
+            for i, option in enumerate(question["options"]):
+                self.question_buttons[i].text = option
+                self.question_buttons[i].check_hover(mouse_pos)
+                self.question_buttons[i].draw(surface)
+    
+    def draw_game_over(self, surface):
+        overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 180))
+        surface.blit(overlay, (0, 0))
+        
+        # Thông báo game over
+        game_over = font_large.render("GAME OVER", True, (255, 50, 50))
+        surface.blit(game_over, (WIDTH//2 - game_over.get_width()//2, HEIGHT//2 - 100))
+        
+        # Tổng điểm
+        total_score = font_medium.render(f"Tổng điểm: {self.score + self.history_score}", True, (255, 255, 255))
+        surface.blit(total_score, (WIDTH//2 - total_score.get_width()//2, HEIGHT//2 - 30))
+        
+        history_score = font_medium.render(f"Điểm kiến thức: {self.history_score}/200", True, (255, 255, 255))
+        surface.blit(history_score, (WIDTH//2 - history_score.get_width()//2, HEIGHT//2 + 10))
+        
+        # Khuyến khích
+        encouragement = ""
+        if self.history_score >= 180:
+            encouragement = "Xuất sắc! Bạn là chuyên gia lịch sử!"
+        elif self.history_score >= 150:
+            encouragement = "Giỏi lắm! Kiến thức rất vững!"
+        elif self.history_score >= 100:
+            encouragement = "Khá tốt! Hãy ôn tập thêm nhé!"
+        else:
+            encouragement = "Cố gắng hơn nữa! Đọc lại tài liệu đi!"
+            
+        enc_text = font_medium.render(encouragement, True, (255, 255, 200))
+        surface.blit(enc_text, (WIDTH//2 - enc_text.get_width()//2, HEIGHT//2 + 60))
+        
+        # Hướng dẫn chơi lại
+        restart_text = font_small.render("Nhấn R để chơi lại, ESC để thoát", True, (200, 200, 255))
+        surface.blit(restart_text, (WIDTH//2 - restart_text.get_width()//2, HEIGHT//2 + 120))
+    
+    def wrap_text(self, text, max_width):
+        """Chia text thành nhiều dòng"""
+        words = text.split(' ')
+        lines = []
+        current_line = []
+        
+        for word in words:
+            test_line = ' '.join(current_line + [word])
+            if len(test_line) <= max_width:
+                current_line.append(word)
+            else:
+                lines.append(' '.join(current_line))
+                current_line = [word]
+        
+        if current_line:
+            lines.append(' '.join(current_line))
+        
+        return lines
+
+def main():
+    clock = pygame.time.Clock()
+    game = SnakeGame()
+    
+    # Biến cho pause
+    paused = False
+    pause_font = font_large
+    
+    running = True
+    while running:
+        mouse_pos = pygame.mouse.get_pos()
+        
+        # Xử lý sự kiện
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+            
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    running = False
+                elif event.key == pygame.K_r and not game.game_active:
+                    game = SnakeGame()  # Reset game
+                elif event.key == pygame.K_SPACE and not game.showing_question:
+                    paused = not paused
+            
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                if game.showing_question:
+                    if game.next_button.is_clicked(mouse_pos, event) and game.question_result is not None:
+                        game.showing_question = False
+                        game.question_result = None
+        
+        if not paused and game.game_active and not game.showing_question:
+            game.handle_events()
+            game.update()
+        
+        # Vẽ mọi thứ
+        game.draw(screen)
+        
+        # Hiển thị thông báo pause
+        if paused:
+            pause_surface = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+            pause_surface.fill((0, 0, 0, 150))
+            screen.blit(pause_surface, (0, 0))
+            
+            pause_text = pause_font.render("TẠM DỪNG - Nhấn SPACE để tiếp tục", True, (255, 255, 255))
+            screen.blit(pause_text, (WIDTH//2 - pause_text.get_width()//2, HEIGHT//2))
+        
+        pygame.display.flip()
+        clock.tick(game.speed if game.game_active and not paused else 60)
+    
+    pygame.quit()
+    sys.exit()
+
+if __name__ == "__main__":
+    print("=" * 60)
+    print("TRÒ CHƠI RẮN SĂN MỒI - LỊCH SỬ ĐÔNG NAM Á")
+    print("=" * 60)
+    print("Cài đặt thư viện cần thiết (nếu chưa có):")
+    print("pip install pygame")
+    print("\nKhởi động game...")
+    print("Chúc bạn vừa chơi vui vừa học tốt lịch sử!")
+    print("=" * 60)
+    main()
